@@ -1,0 +1,167 @@
+{
+  "exam": "CCNA 2 SRWE v7.0 Final Exam",
+  "source_url": "https://itexamanswers.net/ccna-2-v7-0-final-exam-answers-full-switching-routing-and-wireless-essentials.html",
+  "compared_to_html": true,
+  "source_sha256": "8862134681ed2d254ed716e8cbe1e9635f9e2ef92fd25fe37ea154636116c95d",
+  "schema_errors": 0,
+  "unique_ids": 172,
+  "source_counts": {
+    "question_headings": 172,
+    "choice_lists": 171,
+    "choices": 760,
+    "marked_answers": 226,
+    "images": 49
+  },
+  "source_number_gaps": [
+    22,
+    137
+  ],
+  "repeated_normalised_prompts": [
+    [
+      39,
+      148
+    ],
+    [
+      48,
+      155
+    ],
+    [
+      77,
+      145
+    ],
+    [
+      117,
+      174
+    ]
+  ],
+  "multiple_cases": {
+    "122": [
+      7,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "131": [
+      1,
+      2
+    ]
+  },
+  "stats": {
+    "total_questions": 172,
+    "unique_prompts": 168,
+    "by_type": {
+      "matching": 8,
+      "multiple_choice_multi": 31,
+      "multiple_choice_single": 133
+    },
+    "by_answer_count": {
+      "0": 8,
+      "1": 133,
+      "2": 19,
+      "3": 12
+    },
+    "choice_sets": 171,
+    "questions_with_images": 49,
+    "exhibit_questions": 40,
+    "image_or_exhibit": 49,
+    "pt_activities": 0,
+    "not_auto_gradable_questions": 0,
+    "auto_gradable_questions": 172,
+    "auto_choice_questions": 164,
+    "auto_matching_questions": 8,
+    "auto_image_or_exhibit": 49,
+    "matching_pairs": 35
+  },
+  "matching_keys": {
+    "srwe_final-10": {
+      "pairs": 6,
+      "variants": 0
+    },
+    "srwe_final-13": {
+      "pairs": 4,
+      "variants": 0
+    },
+    "srwe_final-16": {
+      "pairs": 4,
+      "variants": 0
+    },
+    "srwe_final-43": {
+      "pairs": 6,
+      "variants": 1
+    },
+    "srwe_final-93": {
+      "pairs": 4,
+      "variants": 1
+    },
+    "srwe_final-97": {
+      "pairs": 4,
+      "variants": 0
+    },
+    "srwe_final-108": {
+      "pairs": 4,
+      "variants": 0
+    },
+    "srwe_final-116": {
+      "pairs": 3,
+      "variants": 1
+    }
+  },
+  "source_caveats": {
+    "srwe_final-93": "The source includes two positive lease descriptions and no rejection. Use only a complete unambiguous four-role DHCP layout. Do not assign DHCPNAK to a successful lease."
+  },
+  "auto_image_or_exhibit_ids": [
+    "srwe_final-1",
+    "srwe_final-2",
+    "srwe_final-3",
+    "srwe_final-5",
+    "srwe_final-8",
+    "srwe_final-9",
+    "srwe_final-10",
+    "srwe_final-13",
+    "srwe_final-14",
+    "srwe_final-16",
+    "srwe_final-17",
+    "srwe_final-21",
+    "srwe_final-23",
+    "srwe_final-25",
+    "srwe_final-29",
+    "srwe_final-32",
+    "srwe_final-42",
+    "srwe_final-43",
+    "srwe_final-44",
+    "srwe_final-45",
+    "srwe_final-53",
+    "srwe_final-54",
+    "srwe_final-56",
+    "srwe_final-57",
+    "srwe_final-61",
+    "srwe_final-64",
+    "srwe_final-66",
+    "srwe_final-67",
+    "srwe_final-74",
+    "srwe_final-81",
+    "srwe_final-86",
+    "srwe_final-87",
+    "srwe_final-91",
+    "srwe_final-93",
+    "srwe_final-95",
+    "srwe_final-96",
+    "srwe_final-97",
+    "srwe_final-99",
+    "srwe_final-100",
+    "srwe_final-108",
+    "srwe_final-112",
+    "srwe_final-115",
+    "srwe_final-116",
+    "srwe_final-118",
+    "srwe_final-124",
+    "srwe_final-127",
+    "srwe_final-130",
+    "srwe_final-141",
+    "srwe_final-146"
+  ],
+  "manual_review": {}
+}

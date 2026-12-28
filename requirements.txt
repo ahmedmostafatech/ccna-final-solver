@@ -1,0 +1,8 @@
+# CCNA Final Exam Solver · Python 3.10+ on Windows
+playwright>=1.40,<2
+rapidfuzz>=3.0,<5
+customtkinter>=5.2,<7
+jsonschema>=4.18,<5
+beautifulsoup4>=4.12,<5
+lxml>=5.0,<7
+requests>=2.31,<3

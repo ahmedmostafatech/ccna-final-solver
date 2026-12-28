@@ -1,0 +1,129 @@
+{
+  "release": "CCNA Final Exam Solver v1.0.0",
+  "architecture": "Windows x86-64",
+  "python": "3.12.9",
+  "pyinstaller": "6.22.3",
+  "source_audit": "answer_bank.json",
+  "bank_sha256": "b2b78ad2eb477d7071d6f4738d0cc01fd071776d41c372ea4f1b0a3aed74e6ef",
+  "stats": {
+    "total_questions": 172,
+    "unique_prompts": 168,
+    "by_type": {
+      "matching": 8,
+      "multiple_choice_multi": 31,
+      "multiple_choice_single": 133
+    },
+    "by_answer_count": {
+      "0": 8,
+      "1": 133,
+      "2": 19,
+      "3": 12
+    },
+    "choice_sets": 171,
+    "questions_with_images": 49,
+    "exhibit_questions": 40,
+    "image_or_exhibit": 49,
+    "pt_activities": 0,
+    "not_auto_gradable_questions": 0,
+    "auto_gradable_questions": 172,
+    "auto_choice_questions": 164,
+    "auto_matching_questions": 8,
+    "auto_image_or_exhibit": 49,
+    "matching_pairs": 35
+  },
+  "offline_verification": [
+    "CCNA 2 SRWE v7.0 Final Exam | 172 unique IDs | 0 schema errors",
+    "Matcher self-check: 172/172 prompts re-matched (100.0%)",
+    "Unique normalized prompts: 168 | zero-width/counter variants: 172/172",
+    "Reordered choice sets: 171/171 | duplicate prompt cases: 8/8",
+    "Exhibit tie-breaks with identical caption: 41/41",
+    "Matching keys including variants: 11/11 | image/exhibit records: 49/49",
+    "Auto-solvable: 172/172 | missing keys: 0",
+    "RESULT: PASS - offline bank, option ranking and matching rows."
+  ],
+  "test_count": 44,
+  "tests_passed": [
+    "test_bank.BankTests.test_actual_duplicate_prompts_and_distractors.test_actual_duplicate_prompts_and_distractors",
+    "test_bank.BankTests.test_all_exhibits_with_repeated_generic_caption.test_all_exhibits_with_repeated_generic_caption",
+    "test_bank.BankTests.test_all_published_choices_round_trip.test_all_published_choices_round_trip",
+    "test_bank.BankTests.test_disputed_cases_do_not_fall_back_to_primary_key.test_disputed_cases_do_not_fall_back_to_primary_key",
+    "test_bank.BankTests.test_dynamic_launch_guard.test_dynamic_launch_guard",
+    "test_bank.BankTests.test_exact_cached_source_coverage.test_exact_cached_source_coverage",
+    "test_bank.BankTests.test_exhibit_with_alt_text_and_omitted_prefix.test_exhibit_with_alt_text_and_omitted_prefix",
+    "test_bank.BankTests.test_fuzzy_matching_keeps_numeric_and_negative_distinctions.test_fuzzy_matching_keeps_numeric_and_negative_distinctions",
+    "test_bank.BankTests.test_images_are_metadata_while_missing_keys_and_controls_are_flagged.test_images_are_metadata_while_missing_keys_and_controls_are_flagged",
+    "test_bank.BankTests.test_inconsistent_dhcp_source_is_not_blindly_replayed.test_inconsistent_dhcp_source_is_not_blindly_replayed",
+    "test_bank.BankTests.test_matching_schema_rejects_corrupt_or_missing_key.test_matching_schema_rejects_corrupt_or_missing_key",
+    "test_bank.BankTests.test_missing_choice_is_not_a_partial_match.test_missing_choice_is_not_a_partial_match",
+    "test_bank.BankTests.test_parser_edge_cases.test_parser_edge_cases",
+    "test_bank.BankTests.test_parser_keeps_images_with_their_own_question_and_nested_answer_markers.test_parser_keeps_images_with_their_own_question_and_nested_answer_markers",
+    "test_bank.BankTests.test_prompt_tie_needs_choice_and_answer_overlap.test_prompt_tie_needs_choice_and_answer_overlap",
+    "test_bank.BankTests.test_real_matching_rows_in_both_orientations.test_real_matching_rows_in_both_orientations",
+    "test_bank.BankTests.test_reject_partial_source_and_preserve_existing_output.test_reject_partial_source_and_preserve_existing_output",
+    "test_bank.BankTests.test_release_counts.test_release_counts",
+    "test_bank.BankTests.test_schema_and_cross_field_errors.test_schema_and_cross_field_errors",
+    "test_browser.BrowserTests.test_all_matching_maps_and_variants_in_shadow_dropdowns.test_all_matching_maps_and_variants_in_shadow_dropdowns",
+    "test_browser.BrowserTests.test_changed_frame_path_and_query_only_marker_rejected.test_changed_frame_path_and_query_only_marker_rejected",
+    "test_browser.BrowserTests.test_complete_run_and_never_touch_final_controls.test_complete_run_and_never_touch_final_controls",
+    "test_browser.BrowserTests.test_cooperative_stop_in_submit_delay.test_cooperative_stop_in_submit_delay",
+    "test_browser.BrowserTests.test_duplicate_footer_pauses.test_duplicate_footer_pauses",
+    "test_browser.BrowserTests.test_final_submit_decoy_is_never_eligible.test_final_submit_decoy_is_never_eligible",
+    "test_browser.BrowserTests.test_guard_during_submit_delay.test_guard_during_submit_delay",
+    "test_browser.BrowserTests.test_incomplete_matching_pools_skip_without_partial_assignment.test_incomplete_matching_pools_skip_without_partial_assignment",
+    "test_browser.BrowserTests.test_invisible_iframe_is_not_a_candidate.test_invisible_iframe_is_not_a_candidate",
+    "test_browser.BrowserTests.test_label_redirecting_to_confirmation_is_refused.test_label_redirecting_to_confirmation_is_refused",
+    "test_browser.BrowserTests.test_matching_conflicting_prior_selection_pauses_before_any_assignment.test_matching_conflicting_prior_selection_pauses_before_any_assignment",
+    "test_browser.BrowserTests.test_matching_is_reverified_before_submit.test_matching_is_reverified_before_submit",
+    "test_browser.BrowserTests.test_matching_stop_and_view_change_interrupt_further_assignments.test_matching_stop_and_view_change_interrupt_further_assignments",
+    "test_browser.BrowserTests.test_missing_answer_cannot_partially_select.test_missing_answer_cannot_partially_select",
+    "test_browser.BrowserTests.test_native_dropdowns_and_reversed_rows.test_native_dropdowns_and_reversed_rows",
+    "test_browser.BrowserTests.test_only_the_active_onscreen_question.test_only_the_active_onscreen_question",
+    "test_browser.BrowserTests.test_pair_buttons_and_drag_targets.test_pair_buttons_and_drag_targets",
+    "test_browser.BrowserTests.test_prior_choice_is_not_cleared_or_submitted.test_prior_choice_is_not_cleared_or_submitted",
+    "test_browser.BrowserTests.test_skip_all_only_stops_without_click.test_skip_all_only_stops_without_click",
+    "test_browser.BrowserTests.test_skip_that_directly_advances_does_not_submit_the_next_block.test_skip_that_directly_advances_does_not_submit_the_next_block",
+    "test_browser.BrowserTests.test_unknown_matching_rows_do_not_open_dropdowns.test_unknown_matching_rows_do_not_open_dropdowns",
+    "test_browser.BrowserTests.test_wrong_or_ambiguous_context_is_rejected.test_wrong_or_ambiguous_context_is_rejected",
+    "test_gui.DashboardTests.test_close_requests_cooperative_exit.test_close_requests_cooperative_exit",
+    "test_gui.DashboardTests.test_layout_and_live_totals.test_layout_and_live_totals",
+    "test_gui.DashboardTests.test_stop_requests_cooperative_exit.test_stop_requests_cooperative_exit"
+  ],
+  "test_evidence": {
+    "logs": [
+      "newbank-tests.log",
+      "final-gui-tests.log",
+      "newbrowser-tests.log",
+      "corrected-browser-tests.log",
+      "latest-pairs-tests.log"
+    ],
+    "notes": "44 distinct tests passed across suites and focused reruns. Two fixture setup mistakes in the initial browser run were corrected and both affected tests passed on rerun. Paired controls were rerun after the final label/state verification change."
+  },
+  "python_compile_passed": true,
+  "git_diff_check": {
+    "passed": true,
+    "baseline": "Temporary bare index at build/edition-baseline.git; the Final copy has no working Git repository. Checkpoint history was not used or modified."
+  },
+  "source_and_packaged_gui_normal_shutdown": true,
+  "frozen_solver_local_chrome_fixture": "Five questions: multi-select, generic exhibit caption/choice tie-break, shadow-dropdown repeated categories, drag/drop, unsupported PT skip. Final confirmation and Submit untouched.",
+  "cdp_fixture_isolation": "Temporary free loopback port; endpoint identity verified before the runner starts. The GUI still defaults to 9222.",
+  "live_netacad_exam_tested": false,
+  "source_caveats": {
+    "srwe_final-93": "The source includes two positive lease descriptions and no rejection. Use only a complete unambiguous four-role DHCP layout. Do not assign DHCPNAK to a successful lease."
+  },
+  "zip": {
+    "filename": "CCNA-Final-Exam-Solver-v1.0.0-win64.zip",
+    "sha256": "e49d1282344114cc694e598769af469e432b4accbf9f9f77a5b37094d3d1b73a",
+    "size_bytes": 71335264,
+    "files_identical_to_dist": 1380,
+    "clean_extraction_checks_passed": true,
+    "runtime_or_profile_files_included": false
+  },
+  "executable": {
+    "filename": "CCNA Final Exam Solver.exe",
+    "sha256": "545ee0fa084045a8b05ab6e9a2719bd0214994d0c07f0530801539e751f27478"
+  },
+  "solver": {
+    "filename": "solver/solve_now.exe",
+    "sha256": "9901293b4773cc35c0a4af156e476c2646c756457f4c25f01e84633f6e54cc36"
+  }
+}
