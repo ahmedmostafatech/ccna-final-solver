@@ -31,11 +31,15 @@ Exhibit/image questions are matched through **prompt text plus the visible optio
 
 Matching supports Adapt dropdowns in open shadow roots, native selects, paired buttons and recognized drag/drop controls. The solver plans the complete mapping first, supports either row orientation and repeated category targets, and verifies each assignment and the whole question before Submit. Unknown layouts, incomplete or conflicting keys, missing selectable controls and uncertain matches go to `runtime\unmatched.json`. Existing conflicting selections cause a pause.
 
+Dropdown labels exclude hidden screen-reader counters and selection status. New combinations of published choices are supported only for an exact prompt when every visible choice has a consistent correctness flag across the stored cases and the complete result matches the requested answer count. Unknown or conflicting choices still require review. These checks measure agreement with the local bank; they do not guarantee exam accuracy for every question or format.
+
 **Source caveat — question 93:** the publisher's five-row DHCP diagram contradicts standard DHCP roles, including a successful-lease description assigned to DHCPNAK. The bank includes a reviewed four-role DHCP key and an ACK wording variant. A complete, unambiguous four-role layout is supported; the contradictory five-row layout requires manual review. All 172 records have keys, but this does not mean every possible live layout is supported.
 
 When available, the solver uses the exact **Skip Question** control and the current question’s **Submit** button. It waits 3–6 seconds before per-question Submit, checks selections again, and waits for the next block. If the controls or transition cannot be confirmed, it pauses. It never selects **Skip All**, checks **Yes, confirm my submission**, or clicks final **Submit**. The strict `authoring-resources` iframe guard, startup `view=` capture and active Q# block binding apply to every interaction.
 
-`runtime\results.log` records progress. Review data is local to the app folder and covers the latest run. Save a copy before starting another run if needed. The Checkpoint app, its bank and its runtime are separate.
+Secure Course Final Exams use a shared toolbar in an open shadow root. Its Submit and Skip Question controls are accepted only when the toolbar and the active question share the same assessment container and the active Q button's block ID matches the question. The total comes from the `1 of 60 Questions` counter, including compact layouts, rather than the number of Q buttons loaded so far. Matching questions also support the visible letter badges used by the secure assessment, including resuming already verified pairs.
+
+`runtime\results.log` records progress. `unmatched.json` covers the latest run; a previous nonempty report is preserved under `runtime\review-history` when a new run starts. The Checkpoint app, its bank and its runtime are separate.
 
 ## Terminal fallback
 
@@ -43,10 +47,11 @@ From the **extracted release folder**, use PowerShell to check the bundle or sta
 
 ```powershell
 .\solver\solve_now.exe --verify
+.\solver\solve_now.exe --detect-only
 .\solver\solve_now.exe
 ```
 
-The CLI accepts `--cdp-port PORT` for a dedicated Chrome instance on another loopback port. The dashboard uses port 9222.
+`--detect-only` checks the live exam binding without touching controls. Secure assessment iframes can use the generic **Common Secure Assessment | Course Final Exam** title; the SRWE course name is also checked in the parent launch tab title. The CLI accepts `--cdp-port PORT` for a dedicated Chrome instance on another loopback port. The dashboard uses port 9222.
 
 ### Open Chrome manually on port 9222
 

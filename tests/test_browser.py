@@ -151,6 +151,147 @@ class BrowserTests(unittest.TestCase):
     def reviews(self):
         return json.loads((self.runtime / "unmatched.json").read_text(encoding="utf-8"))
 
+    def install_secure_toolbar(self, total=None):
+        self.frame.evaluate("""total => {
+            const strip = document.createElement('div');
+            strip.className = 'abs__container';
+            document.body.append(strip);
+            blocks.forEach((b,i) => {
+                b.dataset.socialgoodpulseId = 'fixture-block-' + (i+1);
+                buttons[i].dataset.blockId = b.dataset.socialgoodpulseId;
+                b.querySelector('button.submit-button').hidden = true;
+                const skip = b.querySelector('button.skip');
+                if (skip) skip.hidden = true;
+                strip.append(b);
+            });
+            const footer = document.createElement('div');
+            footer.className = 'abs__toolbar js-abs-toolbar';
+            footer.style = 'position:absolute;left:10px;top:480px';
+            footer.innerHTML = '<secure-toolbar-view></secure-toolbar-view>';
+            strip.append(footer);
+            const toolbar = footer.firstElementChild;
+            toolbar.attachShadow({mode:'open'}).innerHTML =
+                '<div class="question-label">1 of ' + (total || blocks.length) + ' Questions</div>' +
+                '<button class="submit-button" aria-label="submit">Submit</button>';
+            toolbar.shadowRoot.querySelector('button').onclick = () => {
+                const index = buttons.findIndex(b => b.classList.contains('active-block'));
+                blocks[index].querySelector('button.submit-button').click();
+                setTimeout(() => {
+                    const next = buttons.findIndex(b => b.classList.contains('active-block'));
+                    toolbar.shadowRoot.querySelector('.question-label').textContent =
+                        (next+1) + ' of ' + (total || blocks.length) + ' Questions';
+                }, 200);
+            };
+        }""", total)
+
+    def test_secure_toolbar_progresses_without_touching_final_submit(self):
+        self.load(block(self.q[4]), block(self.q[82]))
+        self.install_secure_toolbar()
+        self.assertEqual(runner.progress(self.frame), (1, 2))
+        self.assertIsNotNone(runner.find_control(self.exam, 1, "submit"))
+        self.assertEqual(self.run_fixture(), 0)
+        self.assertEqual(sum(a[1] == "submit" for a in self.frame.evaluate("actions")), 2)
+        self.assertTrue(runner.final_page(self.frame))
+
+    def test_secure_toolbar_counter_and_lazy_question_mapping(self):
+        self.load(block(self.q[4]), block(self.q[82]))
+        self.install_secure_toolbar(total=60)
+        self.frame.locator('button.block-button').nth(1).evaluate("e=>e.hidden=true")
+        self.frame.locator('.question-label').evaluate("e=>e.innerHTML='1 of 60 <span hidden>Questions</span>'")
+        self.assertEqual(runner.progress(self.frame), (1, 60))
+        self.frame.evaluate("""() => {
+            show(1);
+            blocks[0].remove();
+            document.querySelector('secure-toolbar-view').shadowRoot.querySelector('.question-label').textContent='2 of 60 Questions';
+        }""")
+        self.frame.wait_for_timeout(300)
+        self.assertIn(self.q[82]["prompt"], runner.question_text(self.frame))
+        self.assertIsNotNone(runner.find_control(self.exam, 2, "submit"))
+        self.assertEqual(runner.progress(self.frame), (2, 60))
+        self.frame.locator('.question-label').evaluate("e=>e.textContent='3 of 60 Questions'")
+        with self.assertRaises(runner.Paused):
+            runner.progress(self.frame)
+        self.assertEqual(self.frame.evaluate("actions"), [])
+
+    def test_secure_toolbar_rejects_unbound_and_final_controls(self):
+        self.load(block(self.q[4]))
+        self.install_secure_toolbar(total=60)
+        toolbar = self.frame.locator('secure-toolbar-view')
+        toolbar.evaluate("e=>{const other=document.createElement('div');other.className='abs__container';document.body.append(other);other.append(e.parentElement)}")
+        self.assertIsNone(runner.find_control(self.exam, 1, "submit"))
+        toolbar.evaluate("e=>document.querySelector('.abs__container').append(e.parentElement)")
+        self.assertIsNotNone(runner.find_control(self.exam, 1, "submit"))
+        toolbar.locator('button').evaluate("e=>{const wrap=document.createElement('div');wrap.className='confirmation';e.replaceWith(wrap);wrap.append(e)}")
+        self.assertIsNone(runner.find_control(self.exam, 1, "submit"))
+        self.frame.locator(runner.ACTIVE).evaluate("e=>e.dataset.blockId='wrong-block'")
+        self.assertIsNone(runner.active_question_container(self.frame))
+        self.assertEqual(self.frame.evaluate("actions"), [])
+
+    def test_secure_toolbar_skip_label_and_final_confirmation(self):
+        self.load(block(self.q[4]))
+        self.install_secure_toolbar(total=60)
+        self.frame.locator('secure-toolbar-view').evaluate("""e => {
+            const skip = document.createElement('div');
+            skip.className = 'abs__skip-button js-abs-toolbar-bottom';
+            skip.innerHTML = '<input type="checkbox" id="skip-question"><label for="skip-question">Skip Question</label>';
+            e.shadowRoot.append(skip);
+        }""")
+        self.assertIsNotNone(runner.find_control(self.exam, 1, "skip"))
+        self.frame.locator('.submit-page').evaluate("e=>e.hidden=false")
+        self.assertTrue(runner.final_page(self.frame))
+        self.assertIsNone(runner.find_control(self.exam, 1, "submit"))
+        with self.assertRaises(runner.Paused):
+            self.exam.guard(1)
+        self.assertFalse(self.frame.locator('.submit-page input').is_checked())
+        self.assertEqual(self.frame.evaluate("actions"), [])
+
+    def test_offscreen_final_confirmation_does_not_block_review(self):
+        self.load(block(self.q[4]))
+        self.install_secure_toolbar()
+        self.frame.locator('.submit-page').evaluate("e=>{e.hidden=false;e.style='position:absolute;left:5000px;top:60px'}")
+        self.assertFalse(runner.final_page(self.frame))
+        self.assertIsNotNone(runner.find_control(self.exam, 1, "submit"))
+        self.exam.guard(1)
+        self.frame.locator('.submit-page').evaluate("e=>e.style.left='10px'")
+        self.assertTrue(runner.final_page(self.frame))
+        self.assertIsNone(runner.find_control(self.exam, 1, "submit"))
+        self.assertFalse(self.frame.locator('.submit-page input').is_checked())
+        self.assertEqual(self.frame.evaluate('actions'), [])
+
+    def test_secure_dropdown_accessibility_text_is_not_an_answer(self):
+        self.load(matching_block(self.q[10], dynamic=False))
+        for host in self.frame.locator('matching-dropdown-view').all():
+            host.evaluate("""e => {
+                const root=e.shadowRoot;
+                const css=document.createElement('style');
+                css.textContent='.sr-only{position:absolute;left:-10000px}';
+                root.append(css);
+                for (const [i, item] of [...root.querySelectorAll('[role=option]')].entries()) {
+                    const label=item.textContent;
+                    item.innerHTML='<div class="dropdown__item-inner"></div>';
+                    item.firstChild.textContent=label;
+                    const counter=document.createElement('span');
+                    counter.className='sr-only';
+                    counter.textContent=', '+(i+1)+' of 2, not selected';
+                    item.firstChild.append(counter);
+                }
+            }""")
+        self.assertEqual(self.run_fixture(), 0)
+        self.assertEqual(len([a for a in self.frame.evaluate('actions') if a[1]=='match']), 6)
+        self.assertEqual(self.reviews(), [])
+
+    def test_new_run_preserves_previous_unanswered_question_details(self):
+        self.load(block({"prompt": "An unfamiliar question to review manually"}))
+        self.assertEqual(self.run_fixture(), 0)
+        previous = self.reviews()
+        self.assertEqual(len(previous), 1)
+        self.load(block(self.q[4]))
+        self.assertEqual(self.run_fixture(), 0)
+        self.assertEqual(self.reviews(), [])
+        history = list((self.runtime / 'review-history').glob('*.json'))
+        self.assertEqual(len(history), 1)
+        self.assertEqual(json.loads(history[0].read_text(encoding='utf-8')), previous)
+
     def test_complete_run_and_never_touch_final_controls(self):
         first = self.q[4]
         multi = self.q[82]
@@ -215,6 +356,55 @@ class BrowserTests(unittest.TestCase):
         self.page.evaluate("history.pushState(null,'','?view=different')")
         with self.assertRaises(runner.Paused):
             self.exam.guard(1)
+        self.assertEqual(self.frame.evaluate("actions"), [])
+
+    def test_secure_assessment_uses_launch_tab_course_title(self):
+        self.load(block(self.q[4]))
+        self.page.evaluate("document.title='CCNA: Switching, Routing, and Wireless Essentials - Course Final Exam'")
+        self.frame.evaluate("document.title='Common Secure Assessment | Course Final Exam'")
+        exam = runner.find_exam(self.browser)
+        self.assertEqual(exam.page, self.page)
+        self.assertEqual(exam.frame, self.frame)
+        self.assertEqual(exam.initial_url, LAUNCH)
+        self.assertEqual(exam.initial_frame_url, RESOURCE)
+        self.assertEqual(exam.initial_view, "fixture-73")
+        exam.guard(1)
+        self.assertEqual(self.frame.evaluate("actions"), [])
+
+        # The visible assessment heading also works when the iframe title is generic.
+        self.frame.evaluate("""() => {
+            document.title = 'Common Secure Assessment';
+            document.body.insertAdjacentHTML('afterbegin', '<p class="top-text">Course Final Exam</p>');
+        }""")
+        runner.find_exam(self.browser).guard(1)
+
+        # A final-exam tab title alone cannot qualify unrelated iframe content.
+        self.frame.locator(".top-text").evaluate("e => e.remove()")
+        with self.assertRaises(runner.Paused):
+            runner.find_exam(self.browser)
+        self.assertEqual(self.frame.evaluate("actions"), [])
+
+    def test_secure_assessment_retains_course_and_exact_url_guards(self):
+        self.load(block(self.q[4]))
+        self.frame.evaluate("document.title='Common Secure Assessment | Course Final Exam'")
+        self.page.evaluate("document.title='CCNA: Introduction to Networks - Course Final Exam'")
+        with self.assertRaises(runner.Paused):
+            runner.find_exam(self.browser)
+        self.page.evaluate("document.title='CCNA: Switching, Routing, and Wireless Essentials - Course Final Exam'")
+        exam = runner.find_exam(self.browser)
+        self.frame.evaluate("document.title='Common Secure Assessment | Practice Final Exam'")
+        with self.assertRaises(runner.Paused):
+            exam.guard()
+        self.frame.evaluate("document.title='Common Secure Assessment | Course Final Exam'")
+        self.page.evaluate("url => history.pushState(null,'',url)", LAUNCH + "&tab=other")
+        self.assertEqual(runner.view_id(self.page.url), exam.initial_view)
+        with self.assertRaises(runner.Paused):
+            exam.guard()
+        self.page.evaluate("url => history.pushState(null,'',url)", LAUNCH)
+        self.frame.evaluate("history.pushState(null,'','?changed=1')")
+        self.assertTrue(runner.resource_iframe(self.page, self.frame))
+        with self.assertRaises(runner.Paused):
+            exam.guard()
         self.assertEqual(self.frame.evaluate("actions"), [])
 
     def test_guard_during_submit_delay(self):
@@ -367,6 +557,45 @@ class BrowserTests(unittest.TestCase):
             actual = sorted((event[2], event[3]) for event in actions if event[:2] == [number, "match"])
             self.assertEqual(actual, sorted(expected_pairs(q, reverse=reverse)), number)
         self.assertEqual(self.reviews(), [])
+
+    def test_secure_matching_letter_badges_resume_and_verify(self):
+        self.load(matching_block(self.q[108], mode="buttons"))
+        self.frame.evaluate("""() => {
+            const component = document.querySelector('.component.is-question');
+            const categories = [...component.querySelectorAll('.objectMatching-category-item')];
+            const options = [...component.querySelectorAll('.objectMatching-option-item')];
+            let pending;
+            for (const [i, node] of categories.entries()) {
+                const text = node.textContent;
+                node.innerHTML = '<span class="category-item-text"></span><span class="category-item-number"></span>';
+                node.firstChild.textContent = text;
+                node.lastChild.textContent = String.fromCharCode(65+i);
+                node.onclick = () => pending=node;
+            }
+            for (const node of options) {
+                const text = node.textContent;
+                node.innerHTML = '<span class="category-item-number"></span><span class="category-item-text"></span>';
+                node.lastChild.textContent = text;
+                node.onclick = () => {
+                    if (!pending) return;
+                    node.firstChild.textContent = pending.lastChild.textContent;
+                    actions.push([1,'match',pending.firstChild.textContent,node.lastChild.textContent]);
+                    document.querySelector('button.submit-button').disabled=false;
+                    pending=null;
+                };
+            }
+        }""")
+        session = runner.MatchingSession(lambda: runner.assert_question(self.exam, 1, runner.question_text(self.frame)),
+                                         runner.pause, runner.visible_in_component)
+        decision = session.plan(self.bank, runner.question_text(self.frame))
+        self.assertFalse(decision.review)
+        i, j = decision.pairs[0]
+        session.left[i].click()
+        session.right[j].click()
+        self.assertEqual(self.run_fixture(), 0)
+        events = [a for a in self.frame.evaluate('actions') if a[1] == 'match']
+        self.assertEqual(len(events), len(decision.pairs))
+        self.assertEqual(len({(a[2],a[3]) for a in events}), len(decision.pairs))
 
     def test_matching_conflicting_prior_selection_pauses_before_any_assignment(self):
         self.load(matching_block(self.q[13], mode="native"))

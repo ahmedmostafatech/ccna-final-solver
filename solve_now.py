@@ -91,18 +91,21 @@ def exam_context_ok(page, frame) -> bool:
         headers = frame.locator(
             "h1, h2, .page__title-inner, .article__title-inner, .course__title, "
             ".exam-title, .assessment-title, .assessment__title, .page__title, "
-            ".navigation__title, .component__title-inner, .page__display-title"
+            ".navigation__title, .component__title-inner, .page__display-title, .top-text"
         ).evaluate_all("""els => els.filter(e => {
             for (let n = e; n; n = n.parentElement || n.getRootNode().host) {
                 if (n.matches('.component.is-question, .block, [aria-hidden=true], [hidden]')) return false;
             }
             return true;
         }).map(e => e.textContent).join(' ')""")
-        context = norm(" ".join((frame.title(), headers, unquote(urlsplit(frame.url).path),
+        frame_context = norm(" ".join((frame.title(), headers,
+                                       unquote(urlsplit(frame.url).path))).replace("_", " "))
+        # Secure assessments use a generic iframe title; the launch tab names the course.
+        context = norm(" ".join((frame_context, page.title(),
                                  unquote(urlsplit(page.url).path))).replace("_", " "))
     except PlaywrightError:
         return False
-    final = re.search(r"\bfinal exam(?:ination)?\b", context)
+    final = re.search(r"\bfinal exam(?:ination)?\b", frame_context)
     srwe = re.search(r"\bsrwe\b|\bccna\s*2\b|\bswitching routing and wireless essentials\b", context)
     return bool(final and srwe and not re.search(r"\bcheckpoint\b|\bpractice final\b", context))
 
@@ -123,6 +126,10 @@ class Exam:
             raise Paused("the original SRWE Final Exam iframe is no longer active")
         if number is not None and active_number(self.frame) != number:
             raise Paused("the active question changed before the click")
+        if number is not None:
+            if final_page(self.frame):
+                raise Paused("the final submission confirmation is active")
+            progress(self.frame)
 
 
 def find_exam(browser) -> Exam:
@@ -202,11 +209,25 @@ def active_number(frame):
 
 
 def final_page(frame):
-    return norm(active_block_label(frame)) in {"submit page", "submit exam", "final submit", "submit"}
+    if norm(active_block_label(frame)) in {"submit page", "submit exam", "final submit", "submit"}:
+        return True
+    confirmations = frame.get_by_text(re.compile(r"^Yes,?\s+confirm my submission[.!]?$", re.I))
+    return any(overlaps_viewport(label) for label in confirmations.all())
 
 
 def progress(frame):
     number = active_number(frame)
+    counters = set()
+    for label in frame.locator(".question-label").all():
+        if not visible_in_component(label):
+            continue
+        match = re.fullmatch(r"([1-9]\d*)\s+of\s+([1-9]\d*)\s+Questions", clean_text(label.text_content()), re.I)
+        if match and int(match[1]) <= int(match[2]):
+            counters.add((int(match[1]), int(match[2])))
+    if counters:
+        if len(counters) != 1 or next(iter(counters))[0] != number:
+            raise Paused("the question counter and active Q button disagree")
+        return next(iter(counters))
     total = sum(bool(re.fullmatch(r"Q\s*\d+", text.strip(), re.I))
                 for text in frame.locator("button.block-button").all_inner_texts())
     return (number, total) if number and total else None
@@ -217,6 +238,16 @@ def active_question_container(frame, expected=None):
     number = active_number(frame)
     if number is None or (expected is not None and number != expected):
         return None
+    active = frame.locator(ACTIVE)
+    block_id = active.get_attribute("data-block-id") if active.count() == 1 else None
+    if block_id:
+        if not re.fullmatch(r"[\w-]+", block_id):
+            return None
+        blocks = frame.locator(f'.block[data-socialgoodpulse-id="{block_id}"]').locator(BLOCK)
+        if blocks.count() != 1:
+            return None
+        block = blocks.first
+        return block if overlaps_viewport(block) else None
     blocks = frame.locator(BLOCK)
     if blocks.count() < number:
         return None
@@ -271,7 +302,7 @@ def live_flags(container):
     return flags
 
 
-def stable_question(exam: Exam, *, after=None, seconds=8):
+def stable_question(exam: Exam, *, after=None, seconds=20):
     """Require a changed active number AND a settled on-screen component."""
     end = time.monotonic() + seconds
     last_state, stable = None, 0
@@ -304,7 +335,7 @@ def stable_question(exam: Exam, *, after=None, seconds=8):
 
 # Adapt places some controls just outside the component in a block footer.
 # Validate ancestry before reading text so we never inspect sibling questions.
-_TARGET = r"""(el, {block, kind}) => {
+_TARGET = r"""(el, {block, kind, active}) => {
     const up = n => n.parentElement || n.getRootNode().host;
     const parent = (node, selector) => {
         for (let n = node; n; n = up(n)) if (n.matches(selector)) return n;
@@ -317,11 +348,26 @@ _TARGET = r"""(el, {block, kind}) => {
     const group = '.block, block-view, .question-block';
     const footer = parent(el, group);
     if (!owner && footer && footer !== parent(block, group)) return false;
+    const toolbar = parent(el, 'secure-toolbar-view');
+    let secureToolbar = false;
+    if (toolbar) {
+        const strip = parent(block, '.abs__container');
+        const questionBlock = parent(block, '.block[data-socialgoodpulse-id]');
+        if (!strip || parent(toolbar, '.abs__container') !== strip ||
+            !parent(el, '.abs__toolbar.js-abs-toolbar') || !questionBlock ||
+            !active || !active.isConnected || active.ownerDocument !== block.ownerDocument ||
+            !active.matches('button.block-button.active-block') ||
+            !/^Q\s*[1-9]\d*$/i.test(active.innerText.trim()) ||
+            !active.getAttribute('data-block-id') ||
+            active.getAttribute('data-block-id') !== questionBlock.getAttribute('data-socialgoodpulse-id'))
+            return false;
+        secureToolbar = true;
+    }
     if (parent(el, '.submit-page, .submitPage, .submit-page__inner, .final-submit, ' +
-                   '.skip-all, [data-action="skip-all"], .confirmation, .confirm-submission, ' +
+                   '.skip-all, [data-action="skip-all"], .confirmation, .confirm-submission, .assessment-status, ' +
                    '[role=dialog], [aria-hidden=true], [inert]')) return false;
     if (el.matches(':disabled, .is-disabled, [aria-disabled=true]')) return false;
-    if (!owner) {
+    if (!owner && !secureToolbar) {
         if (kind === 'option') return false;
         if (!footer) {
             // An external footer must be a direct sibling of the component, or
@@ -347,8 +393,13 @@ _TARGET = r"""(el, {block, kind}) => {
     const banned = /skip\s*all|confirm\s+my\s+submission|submit\s+(?:exam|assessment)|final\s+submit/;
     if (banned.test(text + ' ' + label)) return false;
     if (kind === 'skip') {
-        if (el.matches('label') && el.control && parent(el.control, '.component.is-question') !== block)
-            return false;
+        if (el.matches('label') && el.control) {
+            if (secureToolbar) {
+                if (!el.control.matches('input#skip-question[type=checkbox]') ||
+                    parent(el.control, 'secure-toolbar-view') !== toolbar ||
+                    !parent(el.control, '.abs__skip-button.js-abs-toolbar-bottom')) return false;
+            } else if (parent(el.control, '.component.is-question') !== block) return false;
+        }
         return el.matches('button,label') && text === 'skip question' &&
                (!label || label === 'skip question');
     }
@@ -361,15 +412,21 @@ _TARGET = r"""(el, {block, kind}) => {
 }"""
 
 
-def valid_target(element, container, kind):
+def valid_target(element, container, kind, exam):
     handle = container.element_handle()
+    active = exam.frame.locator(ACTIVE)
+    active_handle = active.element_handle() if active.count() == 1 else None
     try:
-        return bool(element.evaluate(_TARGET, {"block": handle, "kind": kind}))
+        return bool(element.evaluate(_TARGET, {"block": handle, "kind": kind, "active": active_handle}))
     finally:
         handle.dispose()
+        if active_handle:
+            active_handle.dispose()
 
 
 def find_control(exam, number, kind):
+    if final_page(exam.frame):
+        return None
     exam.guard(number)
     block = active_question_container(exam.frame, number)
     if not block:
@@ -378,13 +435,17 @@ def find_control(exam, number, kind):
     # Reject every unrelated owner in a single pass before reading any text.
     controls = exam.frame.locator(selector)
     block_handle = block.element_handle()
+    active = exam.frame.locator(ACTIVE)
+    active_handle = active.element_handle() if active.count() == 1 else None
     try:
         indices = controls.evaluate_all(
             "(els, state) => els.flatMap((el, i) => (" + _TARGET + ")(el, state) ? [i] : [])",
-            {"block": block_handle, "kind": kind},
+            {"block": block_handle, "kind": kind, "active": active_handle},
         )
     finally:
         block_handle.dispose()
+        if active_handle:
+            active_handle.dispose()
     candidates = [controls.nth(i) for i in indices if visible_in_component(controls.nth(i))]
     if len(candidates) > 1:
         raise Paused(f"ambiguous {kind} control on Q{number}")
@@ -406,19 +467,25 @@ def click_inside_exam(exam, number, prompt, element, kind, expected_text=None):
     block = assert_question(exam, number, prompt)
     handle = element.element_handle()
     try:
-        if not valid_target(handle, block, kind) or not visible_in_component(element):
+        if not valid_target(handle, block, kind, exam) or not visible_in_component(element):
             raise Paused(f"{kind} is outside the active block or disabled")
         handle.scroll_into_view_if_needed(timeout=1800)
         block = assert_question(exam, number, prompt)
-        if not valid_target(handle, block, kind) or not overlaps_viewport(handle):
+        if not valid_target(handle, block, kind, exam) or not overlaps_viewport(handle):
             raise Paused(f"{kind} changed while scrolling")
         if kind == "option" and (option_text(element) != expected_text or "matching" in live_flags(block)):
             raise Paused("option or question format changed")
         exam.guard(number)
         print(f"ACTION Q{number} {kind}")
         try:
-            handle.click(timeout=1800)
+            handle.click(timeout=5000 if kind == "submit" else 1800, no_wait_after=True)
         except PlaywrightError:
+            if kind == "submit":
+                # The secure assessment can advance before Chrome acknowledges input.
+                # Confirm that transition; never retry a possibly successful Submit.
+                exam.guard()
+                if final_page(exam.frame) or active_number(exam.frame) == number + 1:
+                    return
             if kind != "option":
                 raise
         if kind != "option":
@@ -427,7 +494,7 @@ def click_inside_exam(exam, number, prompt, element, kind, expected_text=None):
         if option_selected(handle):
             return
         block = assert_question(exam, number, prompt)
-        if not valid_target(handle, block, kind) or option_text(element) != expected_text:
+        if not valid_target(handle, block, kind, exam) or option_text(element) != expected_text:
             raise Paused("option changed before label fallback")
         exam.guard(number)
         # Only the single visible label belonging to this exact option may be used.
@@ -496,6 +563,13 @@ class RunLog:
     def __init__(self, runtime):
         self.runtime = Path(runtime)
         self.runtime.mkdir(parents=True, exist_ok=True)
+        previous = self.runtime / "unmatched.json"
+        if previous.exists():
+            content = previous.read_bytes()
+            if content.strip() not in {b"", b"[]"}:
+                history = self.runtime / "review-history"
+                history.mkdir(exist_ok=True)
+                (history / f"unmatched-{time.time_ns()}.json").write_bytes(content)
         self.unmatched = {}
         self.matched = set()
 
@@ -608,6 +682,8 @@ def cli(argv=None):
             stream.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--verify", action="store_true", help="validate and re-match the local bank offline")
+    parser.add_argument("--detect-only", action="store_true",
+                        help="verify the live exam binding without touching any controls")
     parser.add_argument("--bank", type=Path, default=BANK, help="path to the Final Exam JSON bank")
     parser.add_argument("--cdp-port", type=int, default=CDP_PORT,
                         help="loopback Chrome debugging port (default: 9222)")
@@ -627,7 +703,13 @@ def cli(argv=None):
             except PlaywrightError:
                 print(f"ERROR: Cannot connect to Chrome on localhost:{args.cdp_port}. Use Open Chrome first.")
                 return 2
-            return run_exam(find_exam(browser), bank)
+            exam = find_exam(browser)
+            if args.detect_only:
+                info = progress(exam.frame)
+                position = f" Active Q{info[0]} of {info[1]}." if info else ""
+                print(f"DETECTED: SRWE Course Final Exam.{position} No controls were touched.")
+                return 0
+            return run_exam(exam, bank)
     except KeyboardInterrupt:
         print("Stopped by user.")
         return 130

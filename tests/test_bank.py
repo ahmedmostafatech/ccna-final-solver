@@ -104,6 +104,26 @@ class BankTests(unittest.TestCase):
         self.assertIn("unresolved_choice_set", decision.review)
         self.assertFalse(decision.indices)
 
+    def test_known_variant_choices_can_form_a_new_consistent_set(self):
+        question = self.by_number[122]
+        choices = ["adjusting the route metric", "assigning ports to VLANs", "modifying the default VLAN",
+                   "creating SVI interfaces", "enabling IP routing", "installing a static route",
+                   "implementing a routing protocol"]
+        expected = {"assigning ports to VLANs", "creating SVI interfaces", "enabling IP routing"}
+        result = self.bank.decide(question["prompt"], choices)
+        self.assertFalse(result.review)
+        self.assertEqual({choices[i] for i in result.indices}, expected)
+
+        # Exact known labels, a consistent key and the requested count are all required.
+        for changed in ([*choices, "creating VLANs"],
+                        ["unpublished distractor", *choices[1:]],
+                        [*choices[:4], "disabling IP routing", *choices[5:]]):
+            with self.subTest(choices=changed):
+                self.assertFalse(self.bank.decide(question["prompt"], changed).indices)
+        conflict = deepcopy(question)
+        conflict["choice_is_correct"][conflict["choices"].index("enabling IP routing")] = False
+        self.assertFalse(_rank_choices([(conflict, 100)], question["prompt"], choices).indices)
+
     def test_all_published_choices_round_trip(self):
         for q in self.bank.questions:
             prompt = "\ufeff" + q["prompt"] + "\u200b 10 of 60"

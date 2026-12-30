@@ -57,6 +57,12 @@ _SAFE = r"""(el, {root, selector, enabled}) => {
 
 _LABEL = r"""(e, zone) => {
     const plain = s => (s || '').replace(/\s+/g,' ').trim();
+    const text = node => {
+        const copy = node.cloneNode(true);
+        copy.querySelectorAll('.sr-only, .screenReader-position-text, [aria-hidden=true], style, script')
+            .forEach(n => n.remove());
+        return plain(copy.textContent);
+    };
     const up = n => n.parentElement || n.getRootNode().host;
     const usable = value => value && !/^(?:target|drop here|drop zone|empty|drag here)(?:\s*\d+)?$/i.test(value);
     const named = node => {
@@ -84,15 +90,18 @@ _LABEL = r"""(e, zone) => {
         }
     }
     const part = e.querySelector('.objectMatching-item-text, .objectMatching-item-title, ' +
-        '.objectMatching-category-text, .objectMatching-option-text, [data-item-text]');
-    if (part) return plain(part.innerText);
-    const value = plain(e.innerText);
+        '.objectMatching-category-text, .objectMatching-option-text, .category-item-text, ' +
+        '.dropdown__item-inner, .js-dropdown-inner, [data-item-text]');
+    if (part) return text(part);
+    const value = text(e);
     return usable(value) ? value : named(e);
 }"""
 
 _PAIRED = r"""e => {
     const classes = /(^|\s)(?:is-)?(matched|connected|paired|complete|completed|assigned|linked|dropped)(\s|$)/;
     return classes.test(e.className) || e.matches(':disabled,[aria-disabled=true],[aria-checked=true]') ||
+        (e.matches('.objectMatching-option-item') &&
+         !!e.querySelector('.category-item-number')?.textContent.trim()) ||
         ['data-pair','data-match','data-matched','data-connected','data-assigned'].some(
             k=>e.hasAttribute(k) && !['false',''].includes(e.getAttribute(k)));
 }"""
@@ -152,7 +161,7 @@ class MatchingSession:
             self._check(handle, selector)
             if expected is not None and row_key(handle.evaluate(_LABEL, False)) != row_key(expected):
                 raise UnsafeMatch("matching label changed before click")
-            handle.click(timeout=1700)
+            handle.click(timeout=5000, no_wait_after=True)
         finally:
             handle.dispose()
         self.pause(.06)
@@ -176,7 +185,12 @@ class MatchingSession:
     def _current(control, native):
         if native:
             return clean_text(control.evaluate("e => e.selectedOptions[0]?.label || ''"))
-        return clean_text(control.inner_text())
+        return clean_text(control.evaluate(_LABEL, False))
+
+    @staticmethod
+    def _options(row):
+        # textContent includes accessibility counters even while a menu is closed.
+        return [clean_text(item.evaluate(_LABEL, False)) for item in row.locator(MENU_ITEM).all()]
 
     def _menu(self, row, control, native, title):
         current = self._current(control, native)
@@ -185,11 +199,11 @@ class MatchingSession:
         else:
             # Some Adapt menus create their list only on open. Inventory the
             # scoped options and close again before selecting any row.
-            options = row.locator(MENU_ITEM).all_text_contents()
+            options = self._options(row)
             if not options:
                 self._click(control, TRIGGER)
                 self._until(lambda: self._visible(row, MENU_ITEM), "matching dropdown did not open")
-                options = row.locator(MENU_ITEM).all_text_contents()
+                options = self._options(row)
                 self._click(control, TRIGGER)
                 self._until(lambda: not self._visible(row, MENU_ITEM), "matching dropdown stayed open")
         return Menu(row, control, title, current, [clean_text(v) for v in options], native)
@@ -271,7 +285,7 @@ class MatchingSession:
             self._click(menu.control, TRIGGER)
             self._until(lambda: self._visible(menu.container, MENU_ITEM), "matching options unavailable")
             choices = [item for item in self._visible(menu.container, MENU_ITEM)
-                       if row_key(item.inner_text()) == row_key(selected)]
+                       if row_key(item.evaluate(_LABEL, False)) == row_key(selected)]
             if len(choices) != 1:
                 raise UnsafeMatch("matching option unavailable or duplicated")
             self._click(choices[0], MENU_ITEM, selected)
@@ -284,6 +298,8 @@ class MatchingSession:
 
     def _connect(self, i, j):
         left, right = self.left[i], self.right[j]
+        if self._connected(i, j):
+            return
         self.dirty = True
         self._click(left, CATEGORY, self.labels[i])
         self._click(right, OPTION, self.pools[0][j])
@@ -299,6 +315,16 @@ class MatchingSession:
         pair_b = right.get_attribute("data-pair")
         if pair_a and pair_b and pair_a != pair_b:
             return False
+        # Secure objectMatching draws a line and copies the category's visible
+        # letter badge to the option instead of adding paired classes/IDs.
+        left_badge = left.locator('.category-item-number')
+        right_badge = right.locator('.category-item-number')
+        if left_badge.count() == 1 and right_badge.count() == 1:
+            badge = clean_text(left_badge.inner_text())
+            if not badge or clean_text(right_badge.inner_text()) != badge:
+                return False
+            return sum(clean_text(node.locator('.category-item-number').inner_text()) == badge
+                       for node in self.right if node.locator('.category-item-number').count() == 1) == 1
         return left.evaluate(_PAIRED) and right.evaluate(_PAIRED)
 
     def _dropped(self, i, j):
@@ -336,6 +362,11 @@ class MatchingSession:
             else:
                 self._check(self.left[i], CATEGORY if self.mode == "buttons" else DRAG)
                 self._check(self.right[j], OPTION if self.mode == "buttons" else DROP)
+                if self.mode == "buttons":
+                    if self._connected(i, j):
+                        continue
+                    if any(self._connected(i, other) for other in range(len(self.right))):
+                        raise UnsafeMatch("a matching category already has a different answer")
                 if self.left[i].evaluate(_PAIRED) or self.right[j].evaluate(_PAIRED):
                     raise UnsafeMatch("a matching control is already assigned")
         method = {"dropdown": self._choose, "buttons": self._connect, "drag": self._drag}[self.mode]

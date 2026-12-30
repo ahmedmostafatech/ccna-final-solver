@@ -294,6 +294,17 @@ def _rank_choices(candidates: list[tuple[Question, float]], prompt: str,
     for q, prompt_score in candidates:
         cases = list(choice_sets(q))
         distinct_keys = {tuple(sorted(option_key(a) for a in c["answers"])) for c in cases}
+        if len(distinct_keys) > 1 and required and normalise(prompt) == normalise(q["prompt"]):
+            # A new arrangement of known alternatives is usable only when every
+            # visible label has the same correctness flag in all published cases.
+            flags = defaultdict(set)
+            for case in cases:
+                for label, correct in zip(case["choices"], case["choice_is_correct"]):
+                    flags[option_key(label)].add(correct)
+            if all(len(flags[label]) == 1 for label in visible):
+                indices = tuple(i for i, label in enumerate(visible) if flags[label] == {True})
+                if len(indices) == required:
+                    hits.append(_ChoiceHit(q["id"], 100.0, indices))
         for case in cases:
             wanted = [option_key(v) for v in case["answers"]]
             if not wanted or (required and required != len(wanted)):
